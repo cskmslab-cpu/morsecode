@@ -1,0 +1,696 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>摩斯訓練場</title>
+<meta name="claude:search" content="互動式莫斯密碼(Morse code)學習工具。內含學習路線、配對記憶卡、點劃二叉樹、聽音辨碼訓練(Koch 法與 Farnsworth 間隔)和用按鍵發報的練習。可調速度與音高,也可把文字轉成摩斯音。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{
+  /* 單欄工作台:頂部訊號條,五個分頁,密碼樹放在可橫向捲動的畫布裡 */
+  --bg:#EDF1F2; --surface:#FFFFFF; --soft:#E2EAEC; --ink:#14222A; --muted:#566872; --line:#C9D5D9;
+  --accent:#0E6B78; --accent-ink:#FFFFFF;
+  --dit:#0E6B78; --dah:#B25F00;
+  --good:#1B7F4B; --bad:#B3362D; --warn:#946200;
+  --f-disp:"Chakra Petch","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --f-body:"IBM Plex Sans","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D171B; --surface:#14232A; --soft:#1B2E36; --ink:#E6EEF0; --muted:#93A8B0; --line:#29404A;
+    --accent:#4FC3D1; --accent-ink:#0D171B; --dit:#4FC3D1; --dah:#F2B33D;
+    --good:#5BD08F; --bad:#FF7A6B; --warn:#F2B33D; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D171B; --surface:#14232A; --soft:#1B2E36; --ink:#E6EEF0; --muted:#93A8B0; --line:#29404A;
+  --accent:#4FC3D1; --accent-ink:#0D171B; --dit:#4FC3D1; --dah:#F2B33D;
+  --good:#5BD08F; --bad:#FF7A6B; --warn:#F2B33D; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.65 var(--f-body)}
+.wrap{max-width:880px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-disp);font-weight:600;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:30px;letter-spacing:.02em}
+h2{font-size:20px}
+h3{font-size:16px}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* 點與劃 */
+.g{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+.dit{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dit)}
+.dah{display:inline-block;width:26px;height:9px;border-radius:5px;background:var(--dah)}
+.g.lg .dit{width:14px;height:14px}.g.lg .dah{width:42px;height:14px;border-radius:7px}
+.g.sm .dit{width:6px;height:6px}.g.sm .dah{width:17px;height:6px;border-radius:3px}
+
+/* 頂部 */
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;padding-bottom:18px}
+header .intro{display:grid;gap:6px;min-width:0}
+.sig{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.5;cursor:default}
+
+/* 分頁 */
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:10px;margin-bottom:18px}
+.tabs button{border:0;background:transparent;border-radius:7px;min-height:42px;padding:0 4px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+section.panel{display:grid;gap:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.head{display:grid;gap:4px}
+
+/* 學習路線 */
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:4px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+ol.steps li::before{content:counter(s);grid-row:span 2;font:600 22px/1 var(--f-mono);color:var(--dah);padding-top:2px}
+ol.steps h3{align-self:center}
+ol.steps p{color:var(--muted)}
+ol.steps a{color:var(--accent);font-weight:500;white-space:nowrap}
+
+/* 記憶卡 */
+.pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pair .swap{display:grid;place-items:center;color:var(--muted);font-size:14px;padding:0 2px}
+.half{display:grid;gap:6px;justify-items:center;align-content:center;border:0;background:transparent;padding:12px 4px;min-width:0}
+.half:hover{background:var(--soft)}
+.half .ch{font:600 28px/1 var(--f-disp)}
+.hooks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.hook{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
+.hook .top{display:flex;align-items:center;gap:12px}
+.hook .top .ch{font:600 26px/1 var(--f-disp)}
+.hook button.top{border:0;background:transparent;padding:0;text-align:left}
+.digits{display:flex;flex-wrap:wrap;gap:8px}
+.dchip{display:grid;gap:4px;justify-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:74px}
+.dchip:hover{border-color:var(--accent)}
+.dchip .ch{font:600 18px/1 var(--f-mono)}
+
+/* 密碼樹 */
+.treebox{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.treebox svg{display:block;width:100%;min-width:560px;height:auto}
+.tree .e{stroke:var(--line);fill:none}
+.tree .e.ed{stroke-width:2}
+.tree .e.eh{stroke-width:5}
+.tree .e.on{stroke:var(--accent)}
+.tree .n{cursor:pointer}
+.tree .n circle{fill:var(--surface);stroke:var(--muted);stroke-width:1.5}
+.tree .n text{font:600 15px var(--f-disp);fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tree .n:hover circle{stroke:var(--accent)}
+.tree .n.sel circle{fill:var(--accent);stroke:var(--accent)}
+.tree .n.sel text{fill:var(--accent-ink)}
+.tree .rt{font:500 12px var(--f-body);fill:var(--muted);text-anchor:middle}
+.detail{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.detail .big{font:600 56px/1 var(--f-disp);min-width:1.1em;text-align:center}
+.detail .info{display:grid;gap:6px}
+.conv{display:grid;gap:12px}
+.conv input[type=text]{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font:500 16px var(--f-mono);text-transform:uppercase}
+.out{display:flex;flex-wrap:wrap;gap:6px 14px;font-family:var(--f-mono);min-height:30px}
+.out .w{display:inline-flex;gap:10px;align-items:center}
+.out .c{display:inline-flex;flex-direction:column;align-items:center;gap:3px}
+.out .c span{font-size:11px;color:var(--muted)}
+.out .sp{width:18px}
+
+/* 控制項 */
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 22px}
+.field{display:grid;gap:4px}
+.field label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.field label b{color:var(--ink);font-family:var(--f-mono);font-weight:500}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.seg{display:inline-flex;background:var(--soft);padding:3px;border-radius:9px;gap:3px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:6px;min-height:36px;padding:0 14px;color:var(--muted);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:grid;justify-items:center;gap:1px;min-width:42px;padding:5px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface)}
+.chip b{font:600 16px/1.1 var(--f-mono)}
+.chip small{font:500 10.5px/1 var(--f-mono);color:var(--muted);min-height:10px}
+.chip.g1{border-color:var(--good)}.chip.m1{border-color:var(--warn)}.chip.b1{border-color:var(--bad)}
+
+/* 練習區 */
+.stage{display:grid;gap:14px;justify-items:center;text-align:center;padding:22px 14px;border-radius:10px;background:var(--soft);min-height:190px;align-content:center}
+.stage .show{font:600 64px/1 var(--f-disp);min-height:64px;display:flex;align-items:center;justify-content:center}
+.stage .show.ok{color:var(--good)}.stage .show.bad{color:var(--bad)}
+.stage .status{min-height:26px;font-weight:500}
+.answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.answers button{min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font:600 20px var(--f-mono)}
+.answers button:hover{border-color:var(--accent)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--muted)}
+.stats b{color:var(--ink);font-family:var(--f-mono);font-weight:500}
+.banner{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;border:1px solid var(--good);background:var(--surface);border-radius:10px;padding:12px 14px}
+.gin{width:100%;max-width:340px;min-height:50px;text-align:center;letter-spacing:.3em;text-transform:uppercase;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;font:600 22px var(--f-mono)}
+.gres{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font:600 24px var(--f-mono)}
+.gres span{display:grid;gap:2px;justify-items:center;min-width:40px;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface)}
+.gres span small{font:500 12px var(--f-mono);color:var(--muted)}
+.gres .ok{border-color:var(--good)}.gres .bad{border-color:var(--bad)}
+
+/* 發報鍵 */
+#pad{width:100%;max-width:420px;min-height:150px;border-radius:14px;border:2px solid var(--line);background:var(--surface);display:grid;place-items:center;gap:4px;text-align:center;user-select:none;-webkit-user-select:none;touch-action:none;cursor:pointer;padding:12px}
+#pad.on{background:var(--dah);border-color:var(--dah);color:#fff}
+#pad small{color:var(--muted)}
+#pad.on small{color:#fff}
+.typed{min-height:24px;display:flex;align-items:center;gap:10px;justify-content:center;font:500 14px var(--f-mono);color:var(--muted)}
+.freeout{font:600 26px var(--f-mono);min-height:36px;letter-spacing:.15em;word-break:break-all}
+.checks{display:flex;gap:8px;align-items:center;font-size:14px}
+.checks input{width:18px;height:18px;accent-color:var(--accent)}
+details summary{cursor:pointer;font-weight:500;min-height:32px;display:flex;align-items:center}
+@media (prefers-reduced-motion: no-preference){ .btn,.half,.chip{transition:border-color .12s,background .12s} }
+@media (max-width:420px){ h1{font-size:26px} .stage .show{font-size:54px} }
+</style>
+
+<div class="wrap" lang="zh-Hant">
+  <header>
+    <div class="intro">
+      <h1>摩斯訓練場</h1>
+      <p class="muted">先用聽的學會節奏,再背規律,最後練發報。可以打開音量開始。</p>
+    </div>
+    <div class="sig">
+      <span class="g" id="sosGlyph" aria-label="SOS"></span>
+      <button class="btn pri" data-text="SOS">聽 SOS</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="分頁">
+    <button role="tab" data-tab="plan">學習路線</button>
+    <button role="tab" data-tab="cards">記憶卡</button>
+    <button role="tab" data-tab="tree">密碼樹</button>
+    <button role="tab" data-tab="listen">聽音訓練</button>
+    <button role="tab" data-tab="key">發報練習</button>
+  </nav>
+
+  <!-- 學習路線 -->
+  <section class="panel" id="p-plan" hidden>
+    <ol class="steps">
+      <li><h3>用聽的學,不要用看的背</h3>
+        <p>把 · 唸成「滴」,− 唸成「答」。每個字母是一段節奏,K 是「答滴答」,不是「劃點劃」。實際收報時沒有時間在腦中把點劃翻成字母,所以一開始就練聲音。</p></li>
+      <li><h3>從兩個字母開始(Koch 法)</h3>
+        <p>先只練 K 和 M,字符速度設在 18 WPM 左右。最近 20 題答對 18 題以上,再加一個新字符。加字符的順序已排好,<a href="#listen">聽音訓練</a>會帶你走。</p></li>
+      <li><h3>字符快,間隔慢</h3>
+        <p>每個字符用快速度播放,字符之間拉長停頓(Farnsworth 間隔)。整體太慢時,點劃會被聽成一串數數,節奏學不起來。</p></li>
+      <li><h3>配對記憶,學一個得兩個</h3>
+        <p>26 個字母裡有 22 個能兩兩配成「點劃互換」,例如 E 和 T、S 和 O、A 和 N。剩下 C、H、V、Z 另外記。看<a href="#cards">記憶卡</a>。</p></li>
+      <li><h3>每天 15 分鐘,漏聽就放掉</h3>
+        <p>短時間每天練,通常比一次練兩小時有效。漏聽一個字符時不要停下來回想,直接聽下一個。</p></li>
+      <li><h3>聽辨穩定後再加發報</h3>
+        <p>到<a href="#key">發報練習</a>用按鍵打出字符。節奏和手感要自己練,聽力有基礎後會進步得很快。</p></li>
+    </ol>
+  </section>
+
+  <!-- 記憶卡 -->
+  <section class="panel" id="p-cards" hidden>
+    <div class="head">
+      <h2>點劃互換的 11 組配對</h2>
+      <p class="muted">把一個字母的點換成劃、劃換成點,就得到另一個字母。點任一半可以聽聲音。</p>
+    </div>
+    <div class="pairs" id="pairs"></div>
+
+    <div class="head">
+      <h2>落單的四個與兩個口訣</h2>
+      <p class="muted">C、H、V、Z 沒有配對,用聯想記。Q 在配對裡,但有一句好用的口訣。</p>
+    </div>
+    <div class="hooks" id="hooks"></div>
+
+    <div class="head">
+      <h2>數字只有一條規律</h2>
+      <p class="muted">數字都是五格。1 到 5 先放 n 個點,其餘補劃。6 到 9 先放 n−5 個劃,其餘補點。0 是五個劃。</p>
+    </div>
+    <div class="digits" id="digits"></div>
+  </section>
+
+  <!-- 密碼樹 -->
+  <section class="panel" id="p-tree" hidden>
+    <div class="head">
+      <h2>點劃二叉樹</h2>
+      <p class="muted">從頂端出發,聽到「滴」往左下走,聽到「答」往右下走,停下的圓圈就是字母。點任一個字母看路徑並聽聲音。</p>
+    </div>
+    <div class="treebox"><svg class="tree" id="tree" viewBox="0 0 640 360" role="group" aria-label="摩斯二叉樹"></svg></div>
+    <div class="card detail" aria-live="polite">
+      <div class="big" id="dLetter">E</div>
+      <div class="info">
+        <span class="g lg" id="dGlyph"></span>
+        <span class="muted" id="dSay"></span>
+        <div><button class="btn pri" id="dPlay">播放</button></div>
+      </div>
+    </div>
+
+    <div class="card conv">
+      <div class="head"><h3>文字轉摩斯</h3><p class="muted small">支援英文字母、數字和 . , ? /。速度與音高跟「聽音訓練」的設定相同。</p></div>
+      <input type="text" id="txt" value="SOS" maxlength="60" autocomplete="off" aria-label="輸入文字">
+      <div class="out" id="out"></div>
+      <div><button class="btn pri" id="txtPlay">播放這段文字</button></div>
+    </div>
+  </section>
+
+  <!-- 聽音訓練 -->
+  <section class="panel" id="p-listen" hidden>
+    <div class="card" style="display:grid;gap:14px">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg" role="group" aria-label="模式">
+          <button data-mode="single" aria-pressed="true">單字符</button>
+          <button data-mode="group" aria-pressed="false">五字組</button>
+        </div>
+        <span class="muted small" id="nLabel"></span>
+      </div>
+      <details>
+        <summary>速度、音高與字符數</summary>
+        <div class="settings" style="margin-top:10px">
+          <div class="field"><label for="sN">已解鎖字符 <b id="vN"></b></label><input id="sN" type="range" min="2" max="40" step="1"></div>
+          <div class="field"><label for="sCw">字符速度 <b id="vCw"></b></label><input id="sCw" type="range" min="12" max="30" step="1"></div>
+          <div class="field"><label for="sEw">整體速度 <b id="vEw"></b></label><input id="sEw" type="range" min="5" max="30" step="1"></div>
+          <div class="field"><label for="sF">音高 <b id="vF"></b></label><input id="sF" type="range" min="400" max="900" step="10"></div>
+        </div>
+      </details>
+      <div class="chips" id="chips" aria-label="已解鎖字符與正確率"></div>
+    </div>
+
+    <div id="listenSingle" style="display:grid;gap:14px">
+      <div class="stage">
+        <div class="show" id="lShow">?</div>
+        <div class="status" id="lStatus" aria-live="polite">按「開始」,聽到字符後選出答案。</div>
+        <div class="row" style="justify-content:center">
+          <button class="btn pri" id="lStart">開始</button>
+          <button class="btn" id="lReplay" disabled>重聽</button>
+        </div>
+      </div>
+      <div class="answers" id="answers"></div>
+      <div class="banner" id="unlock" hidden>
+        <span id="unlockMsg"></span>
+        <button class="btn pri" id="unlockBtn">加入新字符</button>
+      </div>
+    </div>
+
+    <div id="listenGroup" style="display:none;gap:14px">
+      <div class="stage">
+        <div class="status" id="gStatus" aria-live="polite">播放一組五個字符,聽完後把它們打進來。</div>
+        <input class="gin" id="gIn" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="輸入聽到的五個字符">
+        <div class="gres" id="gRes"></div>
+        <div class="row" style="justify-content:center">
+          <button class="btn pri" id="gPlay">播放新一組</button>
+          <button class="btn" id="gReplay" disabled>重聽</button>
+          <button class="btn" id="gCheck" disabled>檢查</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats" id="lStats"></div>
+  </section>
+
+  <!-- 發報練習 -->
+  <section class="panel" id="p-key" hidden>
+    <div class="card" style="display:grid;gap:14px">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg" role="group" aria-label="模式">
+          <button data-kmode="target" aria-pressed="true">跟著目標</button>
+          <button data-kmode="free" aria-pressed="false">自由發報</button>
+        </div>
+        <label class="checks"><input type="checkbox" id="kHint" checked>顯示點劃提示</label>
+      </div>
+      <div class="settings">
+        <div class="field"><label for="sKw">發報速度 <b id="vKw"></b></label><input id="sKw" type="range" min="5" max="15" step="1"></div>
+        <div class="field"><label for="sKf">音高 <b id="vKf"></b></label><input id="sKf" type="range" min="400" max="900" step="10"></div>
+      </div>
+      <p class="muted small">目標字符取自聽音訓練已解鎖的字符。按住按鍵區(或空白鍵):短按是點,按得夠久是劃。停手片刻後會自動判定。</p>
+    </div>
+
+    <div class="stage">
+      <div class="show" id="kShow">K</div>
+      <div class="g lg" id="kHintGlyph" style="min-height:14px"></div>
+      <div class="status" id="kStatus" aria-live="polite"></div>
+      <div id="kFree" hidden style="display:grid;gap:8px;justify-items:center;width:100%">
+        <div class="freeout" id="kOut" aria-live="polite"></div>
+        <div class="row"><button class="btn" id="kSpace">空格</button><button class="btn" id="kClear">清除</button></div>
+      </div>
+      <div id="pad" role="button" tabindex="0" aria-label="發報鍵:按住發出訊號">
+        <b style="font-family:var(--f-disp);font-size:18px">按住發報</b>
+        <small>手機直接按住,電腦可用空白鍵</small>
+      </div>
+      <div class="typed" id="kTyped"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+var M={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+'0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.'};
+var REV={};Object.keys(M).forEach(function(k){REV[M[k]]=k});
+var KOCH='KMRSUAPTLOWI.NJEF0Y,VG5/Q9ZH38B?427C1D6X'.split('');
+function glyph(p){return p.split('').map(function(c){return c==='.'?'<i class="dit"></i>':'<b class="dah"></b>'}).join('')}
+function say(p){return p.split('').map(function(c){return c==='.'?'滴':'答'}).join(' ')}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* ---------- 設定 ---------- */
+var S={cw:18,ew:8,freq:600,n:2,mode:'single',kw:8,kmode:'target'};
+try{var j=JSON.parse(localStorage.getItem('morse-settings')||'{}');Object.keys(S).forEach(function(k){if(j[k]!==undefined&&typeof j[k]===typeof S[k])S[k]=j[k]})}catch(e){}
+S.n=Math.min(40,Math.max(2,S.n));S.cw=Math.min(30,Math.max(12,S.cw));S.ew=Math.min(S.cw,Math.max(5,S.ew));
+function save(){try{localStorage.setItem('morse-settings',JSON.stringify(S))}catch(e){}}
+
+/* ---------- 音訊 ---------- */
+var AC=null;
+function ac(){
+  if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}
+  if(AC.state==='suspended')AC.resume();
+  return AC;
+}
+function timing(cw,ew){var u=1.2/cw;var ta=ew<cw?(60*cw-37.2*ew)/(19*cw*ew):u;return{u:u,ta:ta}}
+function toEvents(text,cw,ew){
+  var tm=timing(cw,ew),u=tm.u,ta=tm.ta,t=0,ev=[];
+  var words=text.toUpperCase().split(/\s+/).filter(Boolean);
+  words.forEach(function(w,wi){
+    var chars=w.split('').filter(function(c){return M[c]});
+    chars.forEach(function(c,ci){
+      var p=M[c];
+      p.split('').forEach(function(s,si){
+        var d=(s==='.'?1:3)*u;ev.push([t,d]);t+=d;
+        if(si<p.length-1)t+=u;
+      });
+      if(ci<chars.length-1)t+=3*ta;
+    });
+    if(wi<words.length-1)t+=7*ta;
+  });
+  return{ev:ev,total:t};
+}
+var cur=null;
+function stopPlay(){
+  if(cur){clearTimeout(cur.timer);try{cur.osc.stop()}catch(e){}cur=null}
+}
+function play(text,o,done){
+  stopPlay();
+  var a=ac();if(!a){if(done)done();return}
+  var r=toEvents(text,o.cw,o.ew);if(!r.ev.length){if(done)done();return}
+  var osc=a.createOscillator(),g=a.createGain();
+  osc.type='sine';osc.frequency.value=o.freq;g.gain.value=0;
+  osc.connect(g);g.connect(a.destination);
+  var t0=a.currentTime+0.08,ramp=0.006;
+  r.ev.forEach(function(e){
+    var s=t0+e[0],d=e[1];
+    g.gain.setValueAtTime(0,s);
+    g.gain.linearRampToValueAtTime(0.35,s+ramp);
+    g.gain.setValueAtTime(0.35,s+d-ramp);
+    g.gain.linearRampToValueAtTime(0,s+d);
+  });
+  osc.start(t0);osc.stop(t0+r.total+0.1);
+  var h={osc:osc,timer:null};
+  h.timer=setTimeout(function(){if(cur===h)cur=null;if(done)done()},(r.total+0.25)*1000);
+  cur=h;
+}
+function playChar(c){play(c,{cw:S.cw,ew:S.cw,freq:S.freq})}
+function playText(t,done){play(t,{cw:S.cw,ew:S.ew,freq:S.freq},done)}
+var kt={osc:null,g:null};
+function toneOn(f){
+  var a=ac();if(!a)return;toneOff();
+  var osc=a.createOscillator(),g=a.createGain();
+  osc.frequency.value=f;g.gain.value=0;osc.connect(g);g.connect(a.destination);osc.start();
+  g.gain.setTargetAtTime(0.3,a.currentTime,0.004);kt={osc:osc,g:g};
+}
+function toneOff(){
+  if(!kt.osc||!AC)return;
+  kt.g.gain.setTargetAtTime(0,AC.currentTime,0.004);
+  var o=kt.osc;setTimeout(function(){try{o.stop()}catch(e){}},80);kt={osc:null,g:null};
+}
+
+/* ---------- 分頁 ---------- */
+var TABS=['plan','cards','tree','listen','key'];var tab='plan';
+function show(id){
+  if(TABS.indexOf(id)<0)id='plan';
+  stopAll();tab=id;
+  TABS.forEach(function(t){
+    $('#p-'+t).hidden=(t!==id);
+    var b=$('[data-tab="'+t+'"]');b.setAttribute('aria-selected',t===id?'true':'false');
+  });
+  if(id==='listen')renderListen();
+  if(id==='key'){kRender();if(S.kmode==='target'&&!K.target)kNext()}
+}
+function stopAll(){stopPlay();listenStop();gStop();toneOff();clearTimeout(K.timer);K.p='';K.down=false;var p=$('#pad');if(p)p.classList.remove('on')}
+$$('[data-tab]').forEach(function(b){b.addEventListener('click',function(){location.hash=b.getAttribute('data-tab')})});
+window.addEventListener('hashchange',function(){show(location.hash.slice(1))});
+
+/* 全域:帶 data-play / data-text 的按鈕 */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-play]');if(t){playChar(t.getAttribute('data-play'));return}
+  var x=e.target.closest('[data-text]');if(x){playText(x.getAttribute('data-text'))}
+});
+
+/* ---------- 頂部 SOS ---------- */
+$('#sosGlyph').innerHTML=glyph('...')+'<span style="width:8px"></span>'+glyph('---')+'<span style="width:8px"></span>'+glyph('...');
+
+/* ---------- 記憶卡 ---------- */
+var PAIRS=[['E','T'],['I','M'],['S','O'],['A','N'],['U','G'],['D','W'],['R','K'],['L','Y'],['F','Q'],['P','X'],['B','J']];
+function half(c){return '<button class="half" data-play="'+c+'" aria-label="'+c+':'+say(M[c])+'"><span class="ch">'+c+'</span><span class="g">'+glyph(M[c])+'</span></button>'}
+$('#pairs').innerHTML=PAIRS.map(function(p){return '<div class="pair">'+half(p[0])+'<span class="swap" aria-hidden="true">⇄</span>'+half(p[1])+'</div>'}).join('');
+var HOOKS=[
+  ['H','「哈哈哈哈」,四聲短笑,四個點。'],
+  ['V','貝多芬《命運》開頭「短短短長」,就是 V,也是勝利(Victory)。'],
+  ['C','Coca-Cola,重輕重輕,對應答滴答滴。'],
+  ['Z','M(答答)加上 I(滴滴),答答滴滴。'],
+  ['Q','「God save the Queen」,答答滴答,第四個字拉長。']
+];
+$('#hooks').innerHTML=HOOKS.map(function(h){
+  return '<div class="hook"><button class="top" data-play="'+h[0]+'" aria-label="播放 '+h[0]+'"><span class="ch">'+h[0]+'</span><span class="g">'+glyph(M[h[0]])+'</span></button><p>'+h[1]+'</p></div>';
+}).join('');
+$('#digits').innerHTML='1234567890'.split('').map(function(d){
+  return '<button class="dchip" data-play="'+d+'" aria-label="數字 '+d+'"><span class="ch">'+d+'</span><span class="g sm">'+glyph(M[d])+'</span></button>';
+}).join('');
+
+/* ---------- 密碼樹 ---------- */
+var YS=[30,105,180,255,330],TW=640;
+function tpos(code){
+  var L=code.length,idx=code?parseInt(code.replace(/\./g,'0').replace(/-/g,'1'),2):0,w=TW/Math.pow(2,L);
+  return{x:(idx+0.5)*w,y:YS[L]};
+}
+function buildTree(){
+  var codes=Object.keys(REV).filter(function(p){return p.length<=4&&/^[A-Z]$/.test(REV[p])}).sort(function(a,b){return a.length-b.length});
+  var edges='',nodes='';
+  var r=tpos('');
+  edges+='';
+  codes.forEach(function(code){
+    var a=tpos(code.slice(0,-1)),b=tpos(code),k=code.slice(-1)==='.'?'ed':'eh';
+    edges+='<line class="e '+k+'" data-code="'+code+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'"/>';
+    var ch=REV[code];
+    nodes+='<g class="n" data-ch="'+ch+'" tabindex="0" role="button" aria-label="'+ch+':'+say(code)+'"><circle cx="'+b.x+'" cy="'+b.y+'" r="16"/><text x="'+b.x+'" y="'+b.y+'">'+ch+'</text></g>';
+  });
+  $('#tree').innerHTML=edges+'<text class="rt" x="'+r.x+'" y="'+(r.y+4)+'">開始</text>'+nodes;
+}
+function pick(ch){
+  var code=M[ch];
+  $$('#tree .n').forEach(function(n){n.classList.toggle('sel',n.getAttribute('data-ch')===ch)});
+  $$('#tree .e').forEach(function(e){e.classList.toggle('on',code.indexOf(e.getAttribute('data-code'))===0)});
+  $('#dLetter').textContent=ch;$('#dGlyph').innerHTML=glyph(code);
+  $('#dSay').textContent=say(code);$('#dPlay').setAttribute('data-play',ch);
+  playChar(ch);
+}
+buildTree();
+$('#tree').addEventListener('click',function(e){var n=e.target.closest('.n');if(n)pick(n.getAttribute('data-ch'))});
+$('#tree').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){var n=e.target.closest('.n');if(n){e.preventDefault();pick(n.getAttribute('data-ch'))}}});
+(function(){var ch='E',code=M[ch];$('#dGlyph').innerHTML=glyph(code);$('#dSay').textContent=say(code);$('#dPlay').setAttribute('data-play',ch);
+  $$('#tree .n').forEach(function(n){n.classList.toggle('sel',n.getAttribute('data-ch')===ch)});
+  $$('#tree .e').forEach(function(e){e.classList.toggle('on',code.indexOf(e.getAttribute('data-code'))===0)});})();
+
+function renderOut(){
+  var t=$('#txt').value.toUpperCase();
+  var words=t.split(/\s+/).filter(Boolean);
+  $('#out').innerHTML=words.map(function(w){
+    return '<span class="w">'+w.split('').map(function(c){
+      return M[c]?'<span class="c"><span class="g sm">'+glyph(M[c])+'</span><span>'+esc(c)+'</span></span>':'<span class="c"><span>?</span><span>'+esc(c)+'</span></span>';
+    }).join('')+'</span>';
+  }).join('<span class="sp"></span>')||'<span class="muted small">輸入文字後會在這裡顯示點劃。</span>';
+}
+$('#txt').addEventListener('input',renderOut);
+$('#txtPlay').addEventListener('click',function(){playText($('#txt').value)});
+renderOut();
+
+/* ---------- 聽音訓練 ---------- */
+var L={run:false,target:null,done:false,hist:[],per:{},ok:0,total:0,streak:0,timer:null,group:'',gdone:true};
+function pool(){return KOCH.slice(0,S.n)}
+function rec(c,ok){
+  var p=L.per[c]||(L.per[c]={ok:0,n:0});p.n++;if(ok)p.ok++;
+  L.hist.push(ok?1:0);if(L.hist.length>20)L.hist.shift();
+}
+function renderListen(){
+  $('#sN').value=S.n;$('#sCw').value=S.cw;$('#sEw').max=S.cw;$('#sEw').value=S.ew;$('#sF').value=S.freq;
+  $('#vN').textContent=S.n+' / 40';$('#vCw').textContent=S.cw+' WPM';$('#vEw').textContent=S.ew+' WPM';$('#vF').textContent=S.freq+' Hz';
+  $('#nLabel').textContent='目前字符:'+pool().join(' ');
+  $('#chips').innerHTML=pool().map(function(c){
+    var p=L.per[c],acc=p&&p.n?Math.round(100*p.ok/p.n):null,k=acc===null?'':acc>=90?'g1':acc>=70?'m1':'b1';
+    return '<button class="chip '+k+'" data-play="'+c+'" title="'+say(M[c])+'"><b>'+esc(c)+'</b><small>'+(acc===null?'':acc)+'</small></button>';
+  }).join('');
+  $('#answers').innerHTML=pool().map(function(c){return '<button data-ans="'+c+'">'+esc(c)+'</button>'}).join('');
+  $('#lStats').innerHTML='<span>本次 <b>'+L.ok+' / '+L.total+'</b></span><span>連續答對 <b>'+L.streak+'</b></span><span>最近 20 題 <b>'+(L.hist.length?Math.round(100*L.hist.reduce(function(a,b){return a+b},0)/L.hist.length)+'%':'--')+'</b></span>';
+  $('#listenSingle').style.display=S.mode==='single'?'grid':'none';
+  $('#listenGroup').style.display=S.mode==='group'?'grid':'none';
+  $$('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===S.mode?'true':'false')});
+  checkUnlock();
+}
+function checkUnlock(){
+  var sum=L.hist.reduce(function(a,b){return a+b},0),ok=L.hist.length>=20&&sum>=18&&S.n<40;
+  $('#unlock').hidden=!ok;
+  if(ok)$('#unlockMsg').textContent='最近 20 題答對 '+sum+' 題。可以加入新字符「'+KOCH[S.n]+'」('+say(M[KOCH[S.n]])+')。';
+}
+$('#unlockBtn').addEventListener('click',function(){S.n=Math.min(40,S.n+1);L.hist=[];save();renderListen()});
+$$('[data-mode]').forEach(function(b){b.addEventListener('click',function(){listenStop();gStop();S.mode=b.getAttribute('data-mode');save();renderListen()})});
+function bindRange(id,key,fn){
+  $(id).addEventListener('input',function(e){
+    S[key]=parseInt(e.target.value,10);
+    if(key==='cw'&&S.ew>S.cw)S.ew=S.cw;
+    save();if(fn)fn();
+  });
+}
+bindRange('#sN','n',function(){L.hist=[];renderListen()});
+bindRange('#sCw','cw',renderListen);
+bindRange('#sEw','ew',renderListen);
+bindRange('#sF','freq',renderListen);
+
+function lShow(txt,cls){var s=$('#lShow');s.className='show'+(cls?' '+cls:'');s.innerHTML=txt}
+function nextSingle(){
+  clearTimeout(L.timer);
+  var p=pool(),c;
+  do{c=p[Math.floor(Math.random()*p.length)]}while(p.length>1&&c===L.target);
+  L.target=c;L.done=false;lShow('?');
+  $('#lStatus').textContent='聽,然後選出字符。';
+  $('#lReplay').disabled=false;
+  play(c,{cw:S.cw,ew:S.cw,freq:S.freq});
+}
+function listenStart(){
+  L.run=true;$('#lStart').textContent='停止';nextSingle();
+}
+function listenStop(){
+  L.run=false;clearTimeout(L.timer);stopPlay();
+  var b=$('#lStart');if(b){b.textContent='開始';$('#lReplay').disabled=true;lShow('?');$('#lStatus').textContent='按「開始」,聽到字符後選出答案。'}
+}
+function answer(c){
+  if(!L.run||!L.target||L.done)return;
+  L.done=true;var ok=(c===L.target);
+  rec(L.target,ok);L.total++;if(ok){L.ok++;L.streak++}else L.streak=0;
+  lShow(esc(L.target)+'<span class="g lg" style="margin-left:14px">'+glyph(M[L.target])+'</span>',ok?'ok':'bad');
+  $('#lStatus').textContent=ok?'正確':'不對,答案是 '+L.target+'('+say(M[L.target])+')';
+  if(!ok)play(L.target,{cw:S.cw,ew:S.cw,freq:S.freq});
+  renderListen();
+  L.timer=setTimeout(function(){if(L.run)nextSingle()},ok?800:2300);
+}
+$('#lStart').addEventListener('click',function(){if(L.run)listenStop();else listenStart()});
+$('#lReplay').addEventListener('click',function(){if(L.target)play(L.target,{cw:S.cw,ew:S.cw,freq:S.freq})});
+$('#answers').addEventListener('click',function(e){var b=e.target.closest('[data-ans]');if(b)answer(b.getAttribute('data-ans'))});
+
+/* 五字組 */
+function gStop(){stopPlay()}
+function gNew(){
+  var p=pool(),s='';for(var i=0;i<5;i++)s+=p[Math.floor(Math.random()*p.length)];
+  L.group=s;L.gdone=false;
+  $('#gIn').value='';$('#gRes').innerHTML='';$('#gStatus').textContent='聽完後輸入五個字符,再按檢查。';
+  $('#gReplay').disabled=false;$('#gCheck').disabled=false;
+  playText(s);$('#gIn').focus();
+}
+function gCheck(){
+  if(L.gdone||!L.group)return;
+  var v=$('#gIn').value.toUpperCase().replace(/\s+/g,''),good=0,html='';
+  L.group.split('').forEach(function(c,i){
+    var ok=v[i]===c;rec(c,ok);L.total++;if(ok){L.ok++;good++}
+    html+='<span class="'+(ok?'ok':'bad')+'">'+esc(c)+'<small>'+esc(v[i]||'–')+'</small></span>';
+  });
+  L.gdone=true;L.streak=good===5?L.streak+1:0;
+  $('#gRes').innerHTML=html;
+  $('#gStatus').textContent='答對 '+good+' / 5。上排是答案,下排是你的輸入。';
+  $('#gCheck').disabled=true;renderListen();
+  $('#gRes').scrollIntoView({block:'nearest'});
+}
+$('#gPlay').addEventListener('click',gNew);
+$('#gReplay').addEventListener('click',function(){if(L.group)playText(L.group)});
+$('#gCheck').addEventListener('click',gCheck);
+$('#gIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();if(L.gdone)gNew();else gCheck()}});
+
+/* 鍵盤作答 */
+document.addEventListener('keydown',function(e){
+  if(tab==='listen'&&S.mode==='single'&&L.run&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){
+    var c=e.key.length===1?e.key.toUpperCase():'';
+    if(c&&pool().indexOf(c)>=0){e.preventDefault();answer(c)}
+  }
+});
+
+/* ---------- 發報練習 ---------- */
+var K={down:false,t0:0,p:'',timer:null,target:null,lock:false,out:''};
+function kUnit(){return 1.2/S.kw*1000}
+function kRender(){
+  $('#sKw').value=S.kw;$('#sKf').value=S.freq;
+  $('#vKw').textContent=S.kw+' WPM(點約 '+Math.round(kUnit())+' ms)';$('#vKf').textContent=S.freq+' Hz';
+  $$('[data-kmode]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-kmode')===S.kmode?'true':'false')});
+  var free=S.kmode==='free';
+  $('#kFree').hidden=!free;$('#kShow').style.display=free?'none':'flex';
+  $('#kHintGlyph').style.display=(free||!$('#kHint').checked)?'none':'inline-flex';
+  $('#kOut').textContent=K.out;
+  if(!free&&K.target){$('#kShow').textContent=K.target;$('#kHintGlyph').innerHTML=glyph(M[K.target])}
+  $('#kTyped').innerHTML=K.p?'<span class="g">'+glyph(K.p)+'</span>':'';
+}
+function kNext(){
+  K.lock=false;var p=pool(),c;
+  do{c=p[Math.floor(Math.random()*p.length)]}while(p.length>1&&c===K.target);
+  K.target=c;$('#kStatus').textContent='發出這個字符。';kRender();
+}
+function kDown(){
+  if(K.down||K.lock)return;
+  K.down=true;K.t0=performance.now();clearTimeout(K.timer);
+  toneOn(S.freq);$('#pad').classList.add('on');
+}
+function kUp(){
+  if(!K.down)return;
+  K.down=false;toneOff();$('#pad').classList.remove('on');
+  var d=performance.now()-K.t0,u=kUnit();
+  K.p+=(d<2*u?'.':'-');
+  $('#kStatus').textContent='這一下 '+Math.round(d)+' ms,判定為'+(d<2*u?'點':'劃')+'。';
+  kRender();
+  if(K.p.length>=7){kCommit();return}
+  K.timer=setTimeout(kCommit,Math.max(3.5*u,550));
+}
+function kCommit(){
+  var p=K.p;if(!p)return;K.p='';
+  var ch=REV[p];
+  if(S.kmode==='free'){
+    K.out+=(ch||'?');
+    $('#kStatus').textContent=ch?'解出 '+ch:'這組點劃不是字符';
+    kRender();return;
+  }
+  K.lock=true;
+  var ok=(ch===K.target);
+  $('#kStatus').textContent=ok?'正確':'你打出的是 '+(ch||'?')+',目標是 '+K.target+'('+say(M[K.target])+')';
+  kRender();
+  K.timer=setTimeout(kNext,ok?800:1800);
+}
+var pad=$('#pad');
+pad.addEventListener('pointerdown',function(e){e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(x){}kDown()});
+pad.addEventListener('pointerup',kUp);
+pad.addEventListener('pointercancel',kUp);
+pad.addEventListener('contextmenu',function(e){e.preventDefault()});
+document.addEventListener('keydown',function(e){
+  if(tab!=='key'||e.code!=='Space'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  e.preventDefault();if(!e.repeat)kDown();
+});
+document.addEventListener('keyup',function(e){
+  if(tab!=='key'||e.code!=='Space'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  e.preventDefault();kUp();
+});
+$$('[data-kmode]').forEach(function(b){b.addEventListener('click',function(){
+  clearTimeout(K.timer);K.p='';K.lock=false;S.kmode=b.getAttribute('data-kmode');save();
+  $('#kStatus').textContent='';
+  if(S.kmode==='target')kNext();else kRender();
+})});
+$('#kHint').addEventListener('change',kRender);
+$('#sKw').addEventListener('input',function(e){S.kw=parseInt(e.target.value,10);save();kRender()});
+$('#sKf').addEventListener('input',function(e){S.freq=parseInt(e.target.value,10);save();kRender()});
+$('#kSpace').addEventListener('click',function(){K.out+=' ';kRender()});
+$('#kClear').addEventListener('click',function(){K.out='';kRender()});
+
+renderListen();
+show(location.hash.slice(1));
+})();
+</script>
+
+</body></html>
